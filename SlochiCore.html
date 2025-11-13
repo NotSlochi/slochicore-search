@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>SlochiCore Search</title>
+  <!-- Content Security Policy -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self' https://serpapi.com;
+                 script-src 'self';
+                 style-src 'self' 'unsafe-inline';
+                 img-src 'self' data:;
+                 object-src 'none';
+                 connect-src 'self' https://serpapi.com;">
+
+  <style>
+    body {
+      font-family: Brush Script MT, cursive;
+      background: #535353;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      height: 100vh;
+    }
+    .logo {
+      font-size: 120px;
+      font-weight: bold;
+      margin-top: 100px;
+      margin-bottom: 40px;
+      letter-spacing: 8px;
+    }
+    .logo span:nth-child(odd) { color: #000000; }
+    .logo span:nth-child(even) { color: #ffffff; }
+
+    .search-container {
+      width: 1200px;
+      text-align: center;
+    }
+    #searchBox {
+      width: 60%;
+      padding: 10px;
+      font-size: 20px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+    #searchBtn {
+      padding: 10px 20px;
+      font-size: 20px;
+      margin-left: 10px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+    }
+    .results-screen {
+      border: 1px solid #ffffff;
+      border-radius: 6px;
+      padding: 10px;
+      height: 400px;
+      overflow-y: auto;
+      background: #000000;
+      position: relative;
+      margin-top: 20px;
+      color: #fff;
+      text-align: left;
+    }
+    canvas {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+    }
+    #results {
+      position: relative;
+      z-index: 2;
+    }
+    #results a {
+      color: #00ccff;
+      text-decoration: none;
+      font-weight: bold;
+    }
+    #results p {
+      margin: 0 0 10px 0;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="logo">
+    <span>S</span><span>l</span><span>o</span><span>c</span><span>h</span><span>i</span><span>C</span><span>o</span><span>r</span><span>e</span>
+  </div>
+
+  <div class="search-container">
+    <input id="searchBox" placeholder="Search...">
+    <button id="searchBtn">Go</button>
+    <div class="results-screen">
+      <canvas id="idleCanvas"></canvas>
+      <div id="results"></div>
+    </div>
+  </div>
+
+  <script>
+    // Bouncing shapes animation
+    const canvas = document.getElementById('idleCanvas');
+    const ctx = canvas.getContext('2d');
+    let shapes = [];
+
+    function resizeCanvas() {
+      canvas.width = canvas.offsetWidth;
+      canvas.height = canvas.offsetHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    for (let i = 0; i < 10; i++) {
+      shapes.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        dx: (Math.random() - 0.5) * 4,
+        dy: (Math.random() - 0.5) * 4,
+        size: 10 + Math.random() * 30,
+        color: `hsl(${Math.random()*360},70%,50%)`
+      });
+    }
+
+    function animate() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      shapes.forEach(s => {
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.size/2, 0, Math.PI*2);
+        ctx.fill();
+        s.x += s.dx;
+        s.y += s.dy;
+        if (s.x < 0 || s.x > canvas.width) s.dx *= -1;
+        if (s.y < 0 || s.y > canvas.height) s.dy *= -1;
+      });
+      requestAnimationFrame(animate);
+    }
+    animate();
+
+    // SerpApi search integration
+    const API_KEY = "937a7c3a4f31e2f5263e6ec2fce4ea7d1a989f8c49358cadf6101c8fdb96503c";
+
+    function doSearch() {
+      const query = document.getElementById('searchBox').value;
+      if (!query) return;
+      fetch(`https://serpapi.com/search.json?engine=google&q=${encodeURIComponent(query)}&location=United+States&google_domain=google.com&gl=us&hl=en&api_key=${API_KEY}`)
+        .then(res => {
+          if (!res.ok) throw new Error("Network response was not ok: " + res.status);
+          return res.json();
+        })
+        .then(data => {
+          const resultsDiv = document.getElementById('results');
+          resultsDiv.innerHTML = "";
+          if (data.organic_results) {
+            data.organic_results.forEach(r => {
+              const item = document.createElement('div');
+              item.innerHTML = `<a href="${r.link}" target="_blank">${r.title}</a><p>${r.snippet || ""}</p>`;
+              resultsDiv.appendChild(item);
+            });
+          } else {
+            resultsDiv.innerHTML = "<p>No results found.</p>";
+          }
+          canvas.style.display = 'none'; // hide animation when results show
+        })
+        .catch(err => {
+          document.getElementById('results').innerHTML = "<p>Error fetching results.</p>";
+          console.error("Fetch error:", err);
+        });
+    }
+
+    document.getElementById('searchBtn').addEventListener('click', doSearch);
+    document.getElementById('searchBox').addEventListener('keypress', e => {
+      if (e.key === 'Enter') doSearch();
+    });
+  </script>
+</body>
+</html>
